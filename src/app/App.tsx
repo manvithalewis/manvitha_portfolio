@@ -246,7 +246,7 @@ const INTERESTS: { label: string; href?: string }[] = [
   { label: "Singing", href: "https://youtube.com/@lewisstudioofficial" },
   { label: "Crocheting" },
   { label: "Drawing" },
-  { label: "Playing Instruments (guitar & keyboard)" },
+  { label: "Playing Instruments" },
 ];
 
 // ════════════════════════════════════════════
@@ -345,7 +345,7 @@ function Portfolio({ navigate }: { navigate: (p: Page) => void }) {
             </h1>
             <div className="flex flex-wrap gap-5 justify-end">
               <GlassBtn onClick={() => scrollTo("projects")}>See My Projects</GlassBtn>
-              <GlassBtn onClick={() => window.open("/resume/Manvitha_Lewis_resume.pdf", "_blank")}> My Resume </GlassBtn>
+              <GlassBtn onClick={() => window.open("public/resume/Manvitha_Lewis_Resume.pdf", "_blank")}> My Resume </GlassBtn>
             </div>
           </motion.div>
 
@@ -694,8 +694,25 @@ function Portfolio({ navigate }: { navigate: (p: Page) => void }) {
 // ════════════════════════════════════════════
 //  Root: handles page routing
 // ════════════════════════════════════════════
+// ── Simple hash routing: #/knotly, #/laundry, #/branding (home = #/) ──
+const PAGES: Page[] = ["home", "branding", "laundry", "knotly"];
+let navigatedInApp = false;
+
+function pageFromHash(): Page {
+  const name = window.location.hash.replace(/^#\/?/, "") as Page;
+  return PAGES.includes(name) ? name : "home";
+}
+
 export default function App() {
-  const [page, setPage] = useState<Page>("home");
+  const [page, setPage] = useState<Page>(pageFromHash);
+
+  // Keep the page in sync with the URL, so the browser back/forward buttons work
+  useEffect(() => {
+    if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
+    const onHashChange = () => setPage(pageFromHash());
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
 
   // Project pages start at the top; the home page restores its own position
   useEffect(() => {
@@ -704,7 +721,14 @@ export default function App() {
 
   const navigate = (next: Page) => {
     if (page === "home") savedHomeScrollY = window.scrollY;
-    setPage(next);
+    navigatedInApp = true;
+    window.location.hash = next === "home" ? "#/" : `#/${next}`;
+  };
+
+  // In-app "Back" buttons behave exactly like the browser back button
+  const goBack = () => {
+    if (navigatedInApp) window.history.back();
+    else window.location.hash = "#/";
   };
 
   return (
@@ -716,17 +740,17 @@ export default function App() {
       )}
       {page === "branding" && (
         <motion.div key="branding" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
-          <BrandingPage onBack={() => setPage("home")} />
+          <BrandingPage onBack={goBack} />
         </motion.div>
       )}
       {page === "laundry" && (
         <motion.div key="laundry" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
-          <LaundryPage onBack={() => setPage("home")} />
+          <LaundryPage onBack={goBack} />
         </motion.div>
       )}
       {page === "knotly" && (
         <motion.div key="knotly" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
-          <KnotlyPage onBack={() => setPage("home")} />
+          <KnotlyPage onBack={goBack} />
         </motion.div>
       )}
     </AnimatePresence>
