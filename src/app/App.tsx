@@ -1,6 +1,6 @@
-import { useState, useEffect, ReactNode, FormEvent } from "react";
+import { useState, useEffect, useLayoutEffect, ReactNode } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Linkedin, Github, Mail, ArrowUp, CheckCircle, ChevronDown, ExternalLink } from "lucide-react";
+import { Linkedin, Github, Mail, ArrowUp, ChevronDown, ExternalLink } from "lucide-react";
 import KnotlyPage from "./components/KnotlyPage";
 import BrandingPage from "./components/BrandingPage";
 import LaundryPage from "./components/LaundryPage";
@@ -11,12 +11,13 @@ import { FadeUp, GlassBtn } from "./components/shared";
 
 type Page = "home" | "branding" | "laundry" | "knotly";
 
-// Section heading
+// Remembers where the user was on the home page so "Back" returns them there
+let savedHomeScrollY = 0;
+
 const HERO_ROLES = [
   "UI/UX Designer",
   "Product Designer",
   "Frontend Developer",
-  "Creative Problem Solver",
   "Visual Designer",
 ];
 
@@ -65,30 +66,41 @@ function TypingRoles() {
   );
 }
 
-function SectionHeading({ children }: { children: ReactNode }) {
+// Section heading
+function SectionHeading({ children, eyebrow, className = "mb-14 md:mb-20" }: { children: ReactNode; eyebrow?: string; className?: string }) {
   return (
-    <FadeUp className="mb-10">
-      <h2 className="font-itim text-6xl md:text-7xl text-center text-white leading-tight">
+    <FadeUp className={className}>
+      {eyebrow && (
+        <p className="text-center text-xs md:text-sm tracking-[0.35em] uppercase text-blue-200/60 mb-4">{eyebrow}</p>
+      )}
+      <h2 className="font-itim text-5xl sm:text-6xl md:text-7xl text-center text-white leading-tight">
         {children}
       </h2>
+      <div className="mx-auto mt-6 h-px w-24 bg-gradient-to-r from-transparent via-blue-300/60 to-transparent" />
     </FadeUp>
   );
 }
 
 // Expandable accordion card
-function Accordion({ title, children }: { title: string; children: ReactNode }) {
+function Accordion({ title, meta, children }: { title: string; meta?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <motion.div
       layout
-      className="border border-white/30 rounded-[24px] overflow-hidden backdrop-blur-sm bg-white/5"
+      className={`border rounded-[28px] overflow-hidden backdrop-blur-sm transition-colors duration-300 ${
+        open ? "border-blue-300/40 bg-white/[0.07]" : "border-white/25 bg-white/5 hover:border-white/40"
+      }`}
     >
       <button
         onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between px-8 py-6 text-left"
+        aria-expanded={open}
+        className="w-full flex items-center justify-between gap-4 px-6 md:px-10 py-6 md:py-8 text-left"
       >
-        <span className="font-itim text-3xl text-white">{title}</span>
-        <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.3 }}>
+        <span className="flex flex-col md:flex-row md:items-baseline gap-1 md:gap-4">
+          <span className="font-itim text-2xl md:text-3xl text-white">{title}</span>
+          {meta && <span className="text-sm text-white/45 tracking-wide">{meta}</span>}
+        </span>
+        <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.3 }} className="flex-shrink-0">
           <ChevronDown className="w-6 h-6 text-white/70" />
         </motion.span>
       </button>
@@ -101,7 +113,7 @@ function Accordion({ title, children }: { title: string; children: ReactNode }) 
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="px-8 pb-8">{children}</div>
+            <div className="px-6 md:px-10 pb-8 md:pb-10 pt-2">{children}</div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -109,13 +121,67 @@ function Accordion({ title, children }: { title: string; children: ReactNode }) 
   );
 }
 
-// Nav links
+// Project card (reused for every project)
+type ProjectCardProps = {
+  year: string;
+  status: "ONGOING" | "COMPLETED";
+  image: string;
+  alt: string;
+  title: string;
+  description: string;
+  onDetails: () => void;
+};
+
+function ProjectCard({ year, status, image, alt, title, description, onDetails }: ProjectCardProps) {
+  const color = status === "ONGOING" ? "#E9A08C" : "#86EFAC";
+  return (
+    <FadeUp delay={0.1}>
+      <motion.div
+        whileHover={{ borderColor: "rgba(147,197,253,0.4)" }}
+        className="border border-white/20 rounded-[30px] p-6 sm:p-8 md:p-12 bg-white/5 backdrop-blur-sm flex flex-col md:flex-row gap-8 md:gap-12 items-center md:items-start"
+      >
+        <motion.div whileHover={{ scale: 1.03 }} transition={{ duration: 0.25 }} className="w-full md:w-80 flex-shrink-0">
+          <img src={image} alt={alt} className="w-full rounded-2xl shadow-2xl object-cover" />
+        </motion.div>
+
+        <div className="flex-1 w-full">
+          {/* Status + year */}
+          <div className="flex items-center justify-between gap-4 mb-5">
+            <span
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs md:text-sm font-medium tracking-wider"
+              style={{ borderColor: `${color}4D`, backgroundColor: `${color}1A`, color }}
+            >
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
+              {status}
+            </span>
+            <span className="text-lg md:text-xl font-medium text-white/60">{year}</span>
+          </div>
+
+          <h3 className="font-itim text-3xl md:text-4xl mb-5 leading-snug">{title}</h3>
+          <p className="text-base md:text-lg leading-relaxed text-white/80 mb-8 md:mb-10">{description}</p>
+
+          <div className="flex flex-wrap gap-4 md:gap-5">
+            <GlassBtn onClick={onDetails}>
+              <span className="flex items-center gap-2">
+                More Details
+                <ExternalLink className="w-4 h-4" />
+              </span>
+            </GlassBtn>
+          </div>
+        </div>
+      </motion.div>
+    </FadeUp>
+  );
+}
+
+// Nav links, in the same order as the sections on the page
+// (what recruiters look for first: work → experience → skills → background → contact)
 const NAV_LINKS = [
   { label: "Home", id: "home" },
-  { label: "About Me", id: "about" },
+  { label: "Projects", id: "projects" },
   { label: "Experience", id: "experience" },
   { label: "Skills", id: "skills" },
-  { label: "Projects", id: "projects" },
+  { label: "About Me", id: "about" },
   { label: "Contact Me", id: "contact" },
 ];
 
@@ -175,15 +241,26 @@ const EDUCATION = [
   },
 ];
 
+const INTERESTS: { label: string; href?: string }[] = [
+  { label: "Photography", href: "https://www.instagram.com/_lewis_clicks_/" },
+  { label: "Singing", href: "https://youtube.com/@lewisstudioofficial" },
+  { label: "Crocheting" },
+  { label: "Drawing" },
+  { label: "Playing Instruments (guitar & keyboard)" },
+];
+
 // ════════════════════════════════════════════
 //  Page: Main portfolio
 // ════════════════════════════════════════════
 function Portfolio({ navigate }: { navigate: (p: Page) => void }) {
   const [activeSection, setActiveSection] = useState("home");
-  const [form, setForm] = useState({ name: "", email: "", message: "" });
-  const [sent, setSent] = useState(false);
   const [showTop, setShowTop] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+
+  // Restore the previous scroll position when coming back from a project page
+  useLayoutEffect(() => {
+    window.scrollTo({ top: savedHomeScrollY, behavior: "instant" as ScrollBehavior });
+  }, []);
 
   useEffect(() => {
     const onScroll = () => {
@@ -200,52 +277,44 @@ function Portfolio({ navigate }: { navigate: (p: Page) => void }) {
 
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
 
-  const handleSend = (e: FormEvent) => {
-    e.preventDefault();
-    setSent(true);
-    setForm({ name: "", email: "", message: "" });
-    setTimeout(() => setSent(false), 4000);
-  };
-
   return (
     <div className="min-h-screen font-poppins text-white scroll-smooth" style={{ background: "linear-gradient(to bottom,#000 0%,#001833 100%)" }}>
 
-      {/* ── Navigation ── */}
-<nav className="fixed top-5 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none">
-  <motion.div
-    initial={{ opacity: 0, y: -24 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.7, delay: 0.2 }}
-    className="
-      bg-[rgba(118,182,255,0.18)]
-      backdrop-blur-xl
-      rounded-[40px]
-      px-4 md:px-16
-      py-3 md:py-5
-      flex flex-wrap justify-center items-center
-      gap-3 md:gap-12
-      pointer-events-auto
-      border border-white/20
-      shadow-[0_8px_32px_rgba(118,182,255,0.15)]
-    "
-  >
-    {NAV_LINKS.map((link) => (
-      <button
-        key={link.id}
-        onClick={() => scrollTo(link.id)}
-        className={`text-xs md:text-lg whitespace-nowrap transition-all duration-300 hover:text-blue-200 ${
-          activeSection === link.id
-            ? "font-bold text-white"
-            : "font-medium text-white/70"
-        }`}
-      >
-        {link.label}
-      </button>
-    ))}
-  </motion.div>
-</nav>
+      {/* ── NAVIGATION ── */}
+      <nav className="fixed top-5 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none">
+        <motion.div
+          initial={{ opacity: 0, y: -24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.2 }}
+          className="
+            bg-[rgba(118,182,255,0.18)]
+            backdrop-blur-xl
+            rounded-[40px]
+            px-5 md:px-16
+            py-3 md:py-5
+            flex flex-wrap justify-center items-center
+            gap-x-4 gap-y-2 md:gap-12
+            pointer-events-auto
+            border border-white/20
+            shadow-[0_8px_32px_rgba(118,182,255,0.15)]
+          "
+        >
+          {NAV_LINKS.map((link) => (
+            <button
+              key={link.id}
+              onClick={() => scrollTo(link.id)}
+              className={`text-xs md:text-lg whitespace-nowrap transition-all duration-300 hover:text-blue-200 ${
+                activeSection === link.id ? "font-bold text-white" : "font-medium text-white/70"
+              }`}
+            >
+              {link.label}
+            </button>
+          ))}
+        </motion.div>
+      </nav>
 
-      {/* ── Hero ── */}
+
+      {/* ── HERO ── */}
       <section id="home" className="min-h-screen flex items-center justify-center pt-28 pb-16 px-6 md:px-12">
         <div className="max-w-7xl w-full flex flex-col md:flex-row items-center justify-between gap-8">
           <motion.div
@@ -308,89 +377,67 @@ function Portfolio({ navigate }: { navigate: (p: Page) => void }) {
         </div>
       </section>
 
-      {/* ── About ── */}
-      <section id="about" className="py-20 px-6 md:px-12">
+      {/* ── PROJECTS ── */}
+      <section id="projects" className="py-24 md:py-32 px-6 md:px-12 scroll-mt-24">
         <div className="max-w-7xl mx-auto">
-          <SectionHeading>About Me</SectionHeading>
+          <SectionHeading eyebrow="Selected work">Projects</SectionHeading>
 
-          {/* Short bio */}
-          <FadeUp className="mb-10">
-            <div className="flex flex-col md:flex-row items-center gap-10 border border-white/20 rounded-[30px] p-8 md:p-12 bg-white/5 backdrop-blur-sm">
-              <img src="/images/about/man.jpeg" alt="Manvitha" className="w-48 md:w-64 object-contain flex-shrink-0" />
-              <div className="space-y-4 text-base md:text-lg leading-relaxed text-white/85">
-                <p>{"I'm Manvitha Lewis, a UI/UX Designer passionate about creating simple, user-centered digital experiences."}</p>
-                <p>{"Currently pursuing a B.E. in Computer Science Engineering, I combine creativity with technical thinking to design intuitive and visually appealing solutions."}</p>
-                <p>I strive to create designs that are not only functional but also meaningful and engaging.</p>
-              </div>
-            </div>
-          </FadeUp>
+          <div className="space-y-10 md:space-y-14">
+            <ProjectCard
+              year="2026"
+              status="ONGOING"
+              image="/images/knotly/main_img.png"
+              alt="Knotly - Crochet Companion App"
+              title="Knotly — A Crochet Companion App"
+              description="A crochet companion app designed to help crocheters save patterns, understand instructions, track ongoing projects, and organize the things they want to create in one place."
+              onDetails={() => navigate("knotly")}
+            />
 
-          {/* Expandable: Education */}
-          <FadeUp delay={0.1} className="mb-10">
-            <Accordion title="Education">
-              <div className="space-y-4">
-                {EDUCATION.map((edu, i) => (
-                  <motion.div
-                    key={i}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.08 }}
-                    className="border border-white/20 rounded-2xl px-6 py-5 bg-white/5"
-                  >
-                    <p className="text-white/60 italic text-base mb-1">{edu.school}</p>
-                    <p className="font-semibold text-lg">{edu.degree}</p>
-                    <p className="text-white/70">{edu.detail} <span className="text-white/90 font-medium">· {edu.score}</span></p>
-                  </motion.div>
-                ))}
-              </div>
-            </Accordion>
-          </FadeUp>
+            <ProjectCard
+              year="2026"
+              status="COMPLETED"
+              image="/images/projects/laundry_system.png"
+              alt="i-laundroid"
+              title="i-Laundroid: A Laundry Management System"
+              description="Designed the complete user interface for a laundry management web application, including dashboard, order management, customer management, billing, and reporting modules."
+              onDetails={() => navigate("laundry")}
+            />
 
-          {/* Expandable: Languages & Interests */}
-          <FadeUp delay={0.15}>
-            <Accordion title="Languages & Interests">
-              <div className="grid grid-cols-2 gap-6 mt-2">
-                {[
-                  { title: "Languages", items: ["English", "Hindi", "Kannada", "Konkani", "German"] },
-                  { title: "Interests", items: ["Photography", "Singing", "Crocheting", "Drawing", "Playing Instruments"] },
-                ].map((box, i) => (
-                  <motion.div
-                    key={i}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.1 }}
-                    className="border border-white/20 rounded-2xl px-6 py-5 bg-white/5 text-center"
-                  >
-                    <p className="font-semibold text-lg mb-3">{box.title}</p>
-                    {box.items.map((item) => <p key={item} className="text-white/75 py-0.5">{item}</p>)}
-                  </motion.div>
-                ))}
-              </div>
-            </Accordion>
-          </FadeUp>
+            <ProjectCard
+              year="2025"
+              status="COMPLETED"
+              image="/images/projects/sugar_and_lace.png"
+              alt="Sugar & Lace"
+              title="Sugar & Lace — Home Bakery Landing Page"
+              description="Designed a user-friendly bakery landing page in Figma, focusing on a clean layout, strong visual branding, and smooth user experience. The design emphasizes clear product categorization, custom cake ordering, and intuitive interaction."
+              onDetails={() => navigate("branding")}
+            />
+          </div>
         </div>
       </section>
 
-      {/* ── Experience ── */}
-      <section id="experience" className="py-20 px-6 md:px-12">
-        <div className="max-w-7xl mx-auto">
-          <SectionHeading>Experience</SectionHeading>
+      {/* ── EXPERIENCE ── */}
+      <section id="experience" className="py-24 md:py-32 px-6 md:px-12 scroll-mt-24">
+        <div className="max-w-5xl mx-auto">
+          <SectionHeading eyebrow="Where I've contributed">Experience</SectionHeading>
           <FadeUp delay={0.1}>
             <motion.div
               whileHover={{ borderColor: "rgba(147,197,253,0.5)" }}
-              className="border border-white/25 rounded-[30px] px-8 md:px-14 py-12 bg-white/5 backdrop-blur-sm"
+              className="border border-white/25 rounded-[30px] px-6 sm:px-10 md:px-16 py-10 md:py-14 bg-white/5 backdrop-blur-sm"
             >
-              <p className="text-xl md:text-2xl text-center font-semibold tracking-wide leading-snug mb-1">
+              <p className="text-xl md:text-2xl text-center font-semibold tracking-wide leading-snug mb-3">
                 Discipline Head | UI/UX Designer @ Nucleus SJEC
               </p>
-              <p className="text-base text-center text-white/50 tracking-widest mb-10">January 2026 – Present</p>
-              <p className="text-base md:text-lg text-center leading-relaxed text-white/80 mb-4">
-                As the Discipline Head and UI/UX Designer at Nucleus Club, I contribute to both event management and creative design initiatives. I oversee coordination and smooth execution of club activities while ensuring effective collaboration.
-              </p>
-              <p className="text-base md:text-lg text-center leading-relaxed text-white/80">
-                {"On the design front, I create user-focused digital assets, promotional materials, and interface designs that enhance the club's visual identity. This role has strengthened my leadership, communication, and design skills."}
-              </p>
-              <div className="flex justify-center mt-10">
+              <p className="text-sm md:text-base text-center text-white/50 tracking-widest mb-10 md:mb-12">January 2026 – November 2026</p>
+              <div className="space-y-6 max-w-3xl mx-auto">
+                <p className="text-base md:text-lg text-center leading-relaxed text-white/80">
+                  As the Discipline Head and UI/UX Designer at Nucleus Club, I contributed to both event management and creative design initiatives. I oversaw the coordination and smooth execution of club activities while ensuring effective collaboration.
+                </p>
+                <p className="text-base md:text-lg text-center leading-relaxed text-white/80">
+                  {"On the design front, I created user-focused digital assets, promotional materials, and interface designs that enhanced the club's visual identity. This role strengthened my leadership, communication, and design skills."}
+                </p>
+              </div>
+              <div className="flex justify-center mt-10 md:mt-12">
                 <GlassBtn onClick={() => navigate("laundry")}>
                   <span className="flex items-center gap-2">See my work <ExternalLink className="w-4 h-4" /></span>
                 </GlassBtn>
@@ -400,312 +447,172 @@ function Portfolio({ navigate }: { navigate: (p: Page) => void }) {
         </div>
       </section>
 
-      {/* ── Skills ── */}
-      <section id="skills" className="py-20 px-6 md:px-12">
+      {/* ── SKILLS ── */}
+      <section id="skills" className="py-24 md:py-32 px-6 md:px-12 scroll-mt-24">
         <div className="max-w-7xl mx-auto">
-          <SectionHeading>My Skills</SectionHeading>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-24">
+          <SectionHeading eyebrow="What I work with">My Skills</SectionHeading>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
             {SKILLS.map((skill, i) => (
               <FadeUp key={i} delay={i * 0.08}>
                 <motion.div
-                  whileHover={{ scale: 1.03, borderColor: "rgba(147,197,253,0.7)" }}
+                  whileHover={{ scale: 1.02, borderColor: "rgba(147,197,253,0.7)" }}
                   transition={{ duration: 0.2 }}
-                  className="border border-white/25 rounded-[30px] px-8 py-10 text-center bg-white/5 backdrop-blur-sm h-full cursor-default"
+                  className="border border-white/25 rounded-[30px] px-6 md:px-10 py-8 md:py-10 text-center bg-white/5 backdrop-blur-sm h-full cursor-default"
                 >
-                  <p className="text-xl font-semibold mb-5">{skill.title}</p>
-                  {skill.items.map((item) => <p key={item} className="text-white/75 py-0.5">{item}</p>)}
+                  <p className="text-xl md:text-2xl font-semibold mb-6">{skill.title}</p>
+                  <div className="flex flex-wrap justify-center gap-3">
+                    {skill.items.map((item) => (
+                      <span key={item} className="px-4 py-2 rounded-full border border-white/20 bg-white/5 text-sm md:text-base text-white/80">
+                        {item}
+                      </span>
+                    ))}
+                  </div>
                 </motion.div>
               </FadeUp>
             ))}
           </div>
-
-          <SectionHeading>Certifications</SectionHeading>
-
-<div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-  {CERTS.map((cert, i) => (
-    <FadeUp key={i} delay={(i % 2) * 0.12}>
-      <motion.div
-        whileHover={{ scale: 1.02 }}
-        transition={{ duration: 0.2 }}
-        className="flex flex-col h-full text-center rounded-3xl overflow-hidden"
-      >
-        <div className="h-[300px] flex items-center justify-center">
-          <img
-            src={cert.img}
-            alt={cert.title}
-            onClick={() => setSelectedImage(cert.img)}
-            className="max-h-full w-full rounded-[32px] shadow-lg object-contain cursor-pointer hover:scale-105 transition"
-          />
-        </div>
-
-        <p className="mt-4 text-sm md:text-base leading-snug tracking-wide text-white/75">
-          {cert.title}
-        </p>
-      </motion.div>
-    </FadeUp>
-  ))}
-</div>
         </div>
       </section>
 
-      {/* ── Projects ── */}
-      {/* ── Projects ── */}
-<section id="projects" className="py-20 px-6 md:px-12">
-  <div className="max-w-7xl mx-auto">
-    <SectionHeading>Projects</SectionHeading>
+      {/* ── ABOUT ── */}
+      <section id="about" className="py-24 md:py-32 px-6 md:px-12 scroll-mt-24">
+        <div className="max-w-7xl mx-auto">
+          <SectionHeading eyebrow="Get to know me">About Me</SectionHeading>
 
-    {/* Knotly */}
-    <FadeUp delay={0.1} className="mb-10">
-      <motion.div
-        whileHover={{ borderColor: "rgba(147,197,253,0.4)" }}
-        className="relative border border-white/20 rounded-[30px] p-8 md:p-12 bg-white/5 backdrop-blur-sm flex flex-col md:flex-row gap-10 items-start"
-      >
+          {/* Short bio */}
+          <FadeUp className="mb-10 md:mb-12">
+            <div className="flex flex-col md:flex-row items-center gap-8 md:gap-14 border border-white/20 rounded-[30px] p-8 md:p-14 bg-white/5 backdrop-blur-sm">
+              <img src="/images/about/man.jpeg" alt="Manvitha" className="w-44 md:w-64 object-contain flex-shrink-0" />
+              <div className="space-y-5 text-base md:text-lg leading-relaxed text-white/85">
+                <p>{"I'm Manvitha Lewis, a UI/UX Designer passionate about creating simple, user-centered digital experiences."}</p>
+                <p>{"Currently pursuing a B.E. in Computer Science Engineering, I combine creativity with technical thinking to design intuitive and visually appealing solutions."}</p>
+                <p>I strive to create designs that are not only functional but also meaningful and engaging.</p>
+              </div>
+            </div>
+          </FadeUp>
 
-        {/* Timeline */}
-        <span className="absolute top-7 right-8 md:top-10 md:right-12 text-lg md:text-xl font-medium text-white/60">
-          2026
-        </span>
+          <div className="space-y-6 md:space-y-8">
+            {/* Education */}
+            <FadeUp delay={0.1}>
+              <Accordion title="Education">
+                <div className="space-y-5">
+                  {EDUCATION.map((edu, i) => (
+                    <motion.div
+                      key={i}
+                      initial={{ opacity: 0, x: -20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: i * 0.08 }}
+                      className="border border-white/20 rounded-2xl px-6 md:px-8 py-6 bg-white/5"
+                    >
+                      <p className="text-white/60 italic text-base mb-2">{edu.school}</p>
+                      <p className="font-semibold text-lg mb-2">{edu.degree}</p>
+                      <p className="text-white/70">{edu.detail} <span className="text-white/90 font-medium">· {edu.score}</span></p>
+                    </motion.div>
+                  ))}
+                </div>
+              </Accordion>
+            </FadeUp>
 
-        {/* Project Image */}
-        <motion.div
-          whileHover={{ scale: 1.04 }}
-          transition={{ duration: 0.25 }}
-          className="w-full md:w-72 flex-shrink-0"
-        >
-          <img
-            src="/images/knotly/main_img.png"
-            alt="Knotly - Crochet Companion App"
-            className="w-full rounded-2xl shadow-2xl object-cover cursor-pointer hover:scale-105 transition"
-          />
-        </motion.div>
+            {/* Interests */}
+            <FadeUp delay={0.15}>
+              <Accordion title="Interests">
+                <div className="flex flex-wrap justify-center gap-3 md:gap-4 py-2">
+                  {INTERESTS.map((item, i) => {
+                    const cls = "inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/20 bg-white/5 text-base md:text-lg text-white/80";
+                    return item.href ? (
+                      <motion.a
+                        key={item.label}
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: i * 0.06 }}
+                        whileHover={{ scale: 1.05 }}
+                        className={`${cls} hover:bg-white/15 hover:border-blue-300/50 hover:text-white transition-colors`}
+                      >
+                        {item.label}
+                        <ExternalLink className="w-4 h-4 text-white/60" />
+                      </motion.a>
+                    ) : (
+                      <motion.span
+                        key={item.label}
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: i * 0.06 }}
+                        className={cls}
+                      >
+                        {item.label}
+                      </motion.span>
+                    );
+                  })}
+                </div>
+              </Accordion>
+            </FadeUp>
 
-        {/* Project Content */}
-        <div className="flex-1">
-
-          {/* Status */}
-          <div className="flex items-center gap-2 mb-4">
-
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#E9A08C]/30 bg-[#E9A08C]/10 text-[#E9A08C] text-sm font-medium">
-
-              <span className="w-2 h-2 rounded-full bg-[#E9A08C]" />
-
-              ONGOING
-
-            </span>
-
+            {/* Certifications */}
+            <FadeUp delay={0.2}>
+              <Accordion title="Certifications" meta={`${CERTS.length} certificates`}>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+                  {CERTS.map((cert, i) => (
+                    <motion.div
+                      key={i}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.06 }}
+                      whileHover={{ scale: 1.02 }}
+                      className="flex flex-col h-full text-center border border-white/15 rounded-3xl p-4 md:p-5 bg-white/5"
+                    >
+                      <div className="h-[220px] md:h-[250px] flex items-center justify-center">
+                        <img
+                          src={cert.img}
+                          alt={cert.title}
+                          onClick={() => setSelectedImage(cert.img)}
+                          className="max-h-full w-full rounded-2xl shadow-lg object-contain cursor-zoom-in"
+                        />
+                      </div>
+                      <p className="mt-5 px-2 text-sm md:text-base leading-snug tracking-wide text-white/75">
+                        {cert.title}
+                      </p>
+                    </motion.div>
+                  ))}
+                </div>
+              </Accordion>
+            </FadeUp>
           </div>
-
-          {/* Title */}
-          <h3 className="font-itim text-3xl md:text-4xl mb-5 leading-snug">
-            Knotly — A Crochet Companion App
-          </h3>
-
-          {/* Description */}
-          <p className="text-base md:text-lg leading-relaxed text-white/80 mb-8">
-            A crochet companion app designed to help crocheters save patterns,
-            understand instructions, track ongoing projects, and organize the
-            things they want to create in one place.
-          </p>
-
-          {/* Buttons */}
-          <div className="flex flex-wrap gap-5">
-
-            <GlassBtn onClick={() => navigate("knotly")}>
-              <span className="flex items-center gap-2">
-                More Details
-                <ExternalLink className="w-4 h-4" />
-              </span>
-            </GlassBtn>
-
-          </div>
-
         </div>
+      </section>
 
-      </motion.div>
-    </FadeUp>
-
-    {/* i-laundroid */}
-    <FadeUp delay={0.1} className="mb-10">
-      <motion.div
-        whileHover={{ borderColor: "rgba(147,197,253,0.4)" }}
-        className="relative border border-white/20 rounded-[30px] p-8 md:p-12 bg-white/5 backdrop-blur-sm flex flex-col md:flex-row gap-10 items-start"
-      >
-
-        {/* Timeline */}
-        <span className="absolute top-7 right-8 md:top-10 md:right-12 text-lg md:text-xl font-medium text-white/60">
-          2026
-        </span>
-
-        <motion.div
-          whileHover={{ scale: 1.04 }}
-          transition={{ duration: 0.25 }}
-          className="w-full md:w-72 flex-shrink-0"
-        >
-          <img
-            src="/images/projects/laundry_system.png"
-            alt="i-laundroid"
-            className="w-full rounded-2xl shadow-2xl object-cover cursor-pointer hover:scale-105 transition"
-          />
-        </motion.div>
-
-        <div className="flex-1">
-
-          {/* Status */}
-          <div className="flex items-center gap-2 mb-4">
-
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#86EFAC]/30 bg-[#86EFAC]/10 text-[#86EFAC] text-sm font-medium">
-
-              <span className="w-2 h-2 rounded-full bg-[#86EFAC]" />
-
-              COMPLETED
-
-            </span>
-
-          </div>
-
-          <h3 className="font-itim text-3xl md:text-4xl mb-5 leading-snug">
-            i-Laundroid: A Laundry Management System
-          </h3>
-
-          <p className="text-base md:text-lg leading-relaxed text-white/80 mb-8">
-            Designed the complete user interface for a laundry management web application, including dashboard, order management, customer management, billing, and reporting modules.
-          </p>
-
-          <div className="flex flex-wrap gap-5">
-            <GlassBtn
-              onClick={() =>
-                window.open(
-                  "https://www.figma.com/design/tWtK5PzGIh1WYEpuhRAHHV/Laundry-management-system?node-id=0-1&t=pyAOYulAD3AWuKzo-1",
-                  "_blank"
-                )
-              }
-            >
-              Design
-            </GlassBtn>
-
-            <GlassBtn onClick={() => navigate("laundry")}>
-              <span className="flex items-center gap-2">
-                More Details
-                <ExternalLink className="w-4 h-4" />
-              </span>
-            </GlassBtn>
-          </div>
-
-        </div>
-
-      </motion.div>
-    </FadeUp>
-
-    {/* Sugar & Lace */}
-    <FadeUp delay={0.1} className="mb-10">
-      <motion.div
-        whileHover={{ borderColor: "rgba(147,197,253,0.4)" }}
-        className="relative border border-white/20 rounded-[30px] p-8 md:p-12 bg-white/5 backdrop-blur-sm flex flex-col md:flex-row gap-10 items-start"
-      >
-
-        {/* Timeline */}
-        <span className="absolute top-7 right-8 md:top-10 md:right-12 text-lg md:text-xl font-medium text-white/60">
-          2025
-        </span>
-
-        <motion.div
-          whileHover={{ scale: 1.04 }}
-          transition={{ duration: 0.25 }}
-          className="w-full md:w-72 flex-shrink-0"
-        >
-          <img
-            src="/images/projects/sugar_and_lace.png"
-            alt="Sugar & Lace"
-            className="w-full rounded-2xl shadow-2xl object-cover cursor-pointer hover:scale-105 transition"
-          />
-        </motion.div>
-
-        <div className="flex-1">
-
-          {/* Status */}
-          <div className="flex items-center gap-2 mb-4">
-
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#86EFAC]/30 bg-[#86EFAC]/10 text-[#86EFAC] text-sm font-medium">
-
-              <span className="w-2 h-2 rounded-full bg-[#86EFAC]" />
-
-              COMPLETED
-
-            </span>
-
-          </div>
-
-          <h3 className="font-itim text-3xl md:text-4xl mb-5 leading-snug">
-            Sugar & Lace — Home Bakery Landing Page
-          </h3>
-
-          <p className="text-base md:text-lg leading-relaxed text-white/80 mb-8">
-            Designed a user-friendly bakery landing page in Figma, focusing on a clean layout, strong visual branding, and smooth user experience. The design emphasizes clear product categorization, custom cake ordering, and intuitive interaction.
-          </p>
-
-          <div className="flex flex-wrap gap-5">
-            <GlassBtn
-              onClick={() =>
-                window.open(
-                  "https://www.figma.com/proto/n1P6akXhNwonoH0llJoYpP/sugar-and-lace-bakery-website?node-id=42-180&p=f&viewport=514%2C261%2C0.04&t=GXLQLlKRqhGB0x3m-1&scaling=min-zoom&content-scaling=fixed&starting-point-node-id=42%3A180&page-id=0%3A1&show-proto-sidebar=1",
-                  "_blank"
-                )
-              }
-            >
-              Prototype
-            </GlassBtn>
-
-            <GlassBtn onClick={() => navigate("branding")}>
-              <span className="flex items-center gap-2">
-                More Details
-                <ExternalLink className="w-4 h-4" />
-              </span>
-            </GlassBtn>
-          </div>
-
-        </div>
-
-      </motion.div>
-    </FadeUp>
-
-  </div>
-</section>
-
-      {/* ── Contact ── */}
-      <section id="contact" className="py-20 px-6 md:px-12">
+      {/* ── CONTACT ── */}
+      <section id="contact" className="py-24 md:py-32 px-6 md:px-12 scroll-mt-24">
         <div className="max-w-4xl mx-auto">
-          <SectionHeading>Contact Me</SectionHeading>
+          <SectionHeading eyebrow="Let's work together">Contact Me</SectionHeading>
 
           <FadeUp delay={0.1}>
-  <div className="text-center py-12">
-    <p className="text-lg md:text-xl text-white/80 leading-relaxed mb-8">
-      I'm always open to discussing new opportunities, collaborations,
-      internships, and creative projects.
-      <br />
-      Feel free to reach out anytime!
-    </p>
+            <div className="text-center">
+              <p className="text-lg md:text-xl text-white/80 leading-relaxed mb-10 max-w-2xl mx-auto">
+                I'm always open to discussing new opportunities, collaborations, internships, and creative projects.
+                <br />
+                Feel free to reach out anytime!
+              </p>
+              <GlassBtn
+                onClick={() => (window.location.href = "mailto:manvithajlewis05@gmail.com?subject=Let's Connect")}
+                accent
+                className="px-10 py-4"
+              >
+                Email Me
+              </GlassBtn>
+            </div>
+          </FadeUp>
 
-    <GlassBtn
-      onClick={() =>
-        window.location.href =
-          "mailto:manvithajlewis05@gmail.com?subject=Let's Connect"
-      }
-      accent
-      className="px-10 py-4"
-    >
-      Email Me
-    </GlassBtn>
-  </div>
-</FadeUp>
-
-          <FadeUp delay={0.2} className="mt-10 text-center">
-            <div className="flex items-center gap-5 mb-6">
+          <FadeUp delay={0.2} className="mt-16 text-center">
+            <div className="flex items-center gap-5 mb-10">
               <div className="flex-1 h-px bg-white/25" />
               <span className="text-base tracking-[0.4em] font-thin">OR</span>
               <div className="flex-1 h-px bg-white/25" />
             </div>
-            <p className="text-lg tracking-[0.3em] font-thin mb-7 text-white/70">Connect with me on:</p>
-            <div className="flex gap-8 justify-center">
+            <p className="text-base md:text-lg tracking-[0.3em] font-thin mb-8 text-white/70">Connect with me on:</p>
+            <div className="flex gap-6 md:gap-8 justify-center">
               {[
                 { icon: <Linkedin className="w-8 h-8" />, href: "https://in.linkedin.com/in/manvitha-lewis", label: "LinkedIn" },
                 { icon: <Github className="w-8 h-8" />, href: "https://github.com/manvithalewis", label: "GitHub" },
@@ -715,9 +622,9 @@ function Portfolio({ navigate }: { navigate: (p: Page) => void }) {
                   key={s.label}
                   href={s.href}
                   aria-label={s.label}
-                  whileHover={{ scale: 1.25, y: -6 }}
+                  whileHover={{ scale: 1.2, y: -6 }}
                   transition={{ duration: 0.2 }}
-                  className="p-3 rounded-full bg-white/10 backdrop-blur border border-white/20 hover:bg-white/20 transition-colors"
+                  className="p-4 rounded-full bg-white/10 backdrop-blur border border-white/20 hover:bg-white/20 transition-colors"
                 >
                   {s.icon}
                 </motion.a>
@@ -728,7 +635,7 @@ function Portfolio({ navigate }: { navigate: (p: Page) => void }) {
       </section>
 
       {/* ── Footer ── */}
-      <footer className="border-t border-white/20 py-8 text-center">
+      <footer className="border-t border-white/20 py-10 text-center">
         <p className="text-sm tracking-[0.25em] text-white/40 font-thin leading-loose">
           @2026 Manvitha Lewis. All rights reserved<br />
           Designed & Built with passion.
@@ -790,13 +697,21 @@ function Portfolio({ navigate }: { navigate: (p: Page) => void }) {
 export default function App() {
   const [page, setPage] = useState<Page>("home");
 
-  useEffect(() => { window.scrollTo(0, 0); }, [page]);
+  // Project pages start at the top; the home page restores its own position
+  useEffect(() => {
+    if (page !== "home") window.scrollTo(0, 0);
+  }, [page]);
+
+  const navigate = (next: Page) => {
+    if (page === "home") savedHomeScrollY = window.scrollY;
+    setPage(next);
+  };
 
   return (
     <AnimatePresence mode="wait">
       {page === "home" && (
         <motion.div key="home" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
-          <Portfolio navigate={setPage} />
+          <Portfolio navigate={navigate} />
         </motion.div>
       )}
       {page === "branding" && (
