@@ -345,7 +345,7 @@ function Portfolio({ navigate }: { navigate: (p: Page) => void }) {
             </h1>
             <div className="flex flex-wrap gap-5 justify-end">
               <GlassBtn onClick={() => scrollTo("projects")}>See My Projects</GlassBtn>
-              <GlassBtn onClick={() => window.open("public/resume/Manvitha_Lewis_Resume.pdf", "_blank")}> My Resume </GlassBtn>
+              <GlassBtn onClick={() => window.open("/resume/Manvitha_Lewis_Resume.pdf", "_blank")}> My Resume </GlassBtn>
             </div>
           </motion.div>
 
